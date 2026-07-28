@@ -138,7 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         } else if let claudeText = claudeMenuBarText(claude) {
             statusItem?.button?.title = claudeText
         } else {
-            statusItem?.button?.title = "Usage --"
+            statusItem?.button?.title = "Usage —"
         }
     }
 

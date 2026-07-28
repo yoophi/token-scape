@@ -174,9 +174,10 @@ struct ContentView: View {
             return "자동 새로고침 꺼짐"
         }
 
-        guard let nextAutoRefreshAt = store.nextAutoRefreshAt else {
-            return "자동 새로고침 \(store.autoRefreshInterval.title) · 다음 새로고침 계산 중"
-        }
+        let baseDate = store.nextAutoRefreshAt.map { $0.addingTimeInterval(-store.autoRefreshInterval.rawValue) } ?? store.lastRefresh
+        let nextAutoRefreshAt = baseDate == .distantPast
+            ? Date().addingTimeInterval(store.autoRefreshInterval.rawValue)
+            : baseDate.addingTimeInterval(store.autoRefreshInterval.rawValue)
 
         let remainingSeconds = max(0, Int(ceil(nextAutoRefreshAt.timeIntervalSince(store.now))))
         return "자동 새로고침 \(store.autoRefreshInterval.title) · \(remainingSeconds)초 후 새로고침"
