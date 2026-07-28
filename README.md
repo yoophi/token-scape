@@ -149,13 +149,12 @@ make test
 
 프로젝트는 작은 hexagonal architecture 기반으로 구성되어 있습니다.
 
-- `Sources/TokenScopeCore/Domain`: 사용량 snapshot과 dashboard state
-- `Sources/TokenScopeCore/Ports`: `CodexUsageReading`, `ClaudeUsageReading`, `DateProviding`
-- `Sources/TokenScopeCore/UseCases`: 사용량 dashboard 로드 use case
-- `Sources/TokenScopeCore/Adapters/LocalLogs`: 로컬 JSONL 로그 reader, Claude OAuth/statusline/ccusage cache reader
+- `Sources/UsageDomain`: 사용량 snapshot과 dashboard state
+- `Sources/UsageApplication`: `CodexUsageReading`, `ClaudeUsageReading`, `DateProviding`, dashboard load use case
+- `Sources/UsageInfrastructure`: 로컬 JSONL 로그 reader, Claude OAuth/statusline/ccusage cache reader
 - `Sources/TokenScope`: SwiftUI/AppKit UI, 메뉴바, refresh scheduler, formatting, 사용자 설정 저장
 
-SwiftUI 화면은 로그 파일을 직접 파싱하지 않습니다. UI는 use case를 호출하고, use case는 port에 의존하며, 로컬 로그 reader는 교체 가능한 outbound adapter로 분리되어 있습니다.
+SwiftUI 화면은 로그 파일을 직접 파싱하지 않습니다. UI는 use case를 호출하고, use case는 port에 의존하며, 로컬 로그 reader는 교체 가능한 outbound adapter로 분리되어 있습니다. SPM target 의존성은 `UsageInfrastructure -> UsageApplication -> UsageDomain` 방향으로만 열려 있어 역방향 layer 참조는 컴파일 단계에서 막힙니다.
 
 ## 참고 자료
 

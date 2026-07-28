@@ -1,4 +1,5 @@
 import Foundation
+import UsageDomain
 
 public struct ClaudeUsageLimitsCacheReader {
     private let fileManager: FileManager

@@ -1,4 +1,5 @@
 import Foundation
+import UsageDomain
 
 public final class LoadUsageDashboardUseCase {
     private let codexReader: CodexUsageReading

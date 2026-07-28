@@ -1,4 +1,5 @@
 import Foundation
+import UsageDomain
 
 enum ClaudeUsageLimitParsing {
     static func number(_ value: Any?) -> Double? {
