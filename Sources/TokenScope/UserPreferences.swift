@@ -6,6 +6,7 @@ struct UserPreferences {
     var isAutoRefreshEnabled: Bool
     var autoRefreshInterval: AutoRefreshInterval
     var isAlwaysOnTop: Bool
+    var isOAuthUsageEnabled: Bool
 }
 
 final class UserPreferencesStore {
@@ -14,6 +15,7 @@ final class UserPreferencesStore {
         static let isAutoRefreshEnabled = "isAutoRefreshEnabled"
         static let autoRefreshInterval = "autoRefreshInterval"
         static let isAlwaysOnTop = "isAlwaysOnTop"
+        static let isOAuthUsageEnabled = "isOAuthUsageEnabled"
 
         static func windowWidth(for viewMode: UsageViewMode) -> String {
             "windowWidth.\(viewMode.rawValue)"
@@ -35,7 +37,8 @@ final class UserPreferencesStore {
             viewMode: loadViewMode(),
             isAutoRefreshEnabled: loadAutoRefreshEnabled(),
             autoRefreshInterval: loadAutoRefreshInterval(),
-            isAlwaysOnTop: defaults.bool(forKey: Key.isAlwaysOnTop)
+            isAlwaysOnTop: defaults.bool(forKey: Key.isAlwaysOnTop),
+            isOAuthUsageEnabled: defaults.bool(forKey: Key.isOAuthUsageEnabled)
         )
     }
 
@@ -53,6 +56,10 @@ final class UserPreferencesStore {
 
     func saveAlwaysOnTop(_ enabled: Bool) {
         defaults.set(enabled, forKey: Key.isAlwaysOnTop)
+    }
+
+    func saveOAuthUsageEnabled(_ enabled: Bool) {
+        defaults.set(enabled, forKey: Key.isOAuthUsageEnabled)
     }
 
     func loadWindowSize(for viewMode: UsageViewMode) -> CGSize? {

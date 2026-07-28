@@ -259,6 +259,20 @@ runner.test("ClaudeUsageLimitsCacheReader parses ccusage cache") {
     try runner.expect(limits.extraUsage?.usedCredits == 12.5, "extra used credits should parse")
 }
 
+runner.test("LocalClaudeUsageLogAdapter skips OAuth unless explicitly enabled") {
+    let directory = try temporaryDirectory("claude-oauth-opt-in")
+    defer { try? FileManager.default.removeItem(at: directory) }
+
+    try jsonData(usageLimitsJSON).write(to: directory.appendingPathComponent("usage-limits.json"))
+
+    let adapter = LocalClaudeUsageLogAdapter(claudeHome: directory)
+    let snapshot = try adapter.snapshot(now: now, forceRefresh: true)
+
+    try runner.expect(snapshot.usageLimits?.source == .ccusageCache, "ccusage cache should be used when OAuth is disabled")
+    try runner.expect(snapshot.statusMessage == nil, "disabled OAuth should not surface token lookup failures")
+    try runner.expect(snapshot.entryCount == 0, "missing projects directory should be tolerated when usage limits exist")
+}
+
 runner.test("ClaudeStatuslineCacheReader parses fresh statusline cache") {
     let reader = ClaudeStatuslineCacheReader(cacheURL: URL(fileURLWithPath: "/tmp/unused"), maximumAge: 15 * 60)
     let limits = try runner.expectNotNil(

@@ -117,6 +117,13 @@ struct ContentView: View {
             .labelsHidden()
             .frame(width: 150)
 
+            Toggle(isOn: $store.isOAuthUsageEnabled) {
+                Label("OAuth", systemImage: store.isOAuthUsageEnabled ? "key.fill" : "key")
+                    .font(.caption.weight(.medium))
+            }
+            .toggleStyle(.switch)
+            .help("Claude Code Keychain OAuth 토큰 사용")
+
             Button {
                 store.refresh(forceRefresh: true)
             } label: {
