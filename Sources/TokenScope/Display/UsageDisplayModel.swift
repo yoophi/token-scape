@@ -110,6 +110,15 @@ struct UsageDetailRow: Identifiable {
 enum TokenBreakdownDisplay {
     case codex(CodexTokenBreakdownDisplay)
     case claude(ClaudeTokenBreakdownDisplay)
+
+    var total: Int {
+        switch self {
+        case .codex(let display):
+            return display.total
+        case .claude(let display):
+            return display.total
+        }
+    }
 }
 
 struct CodexTokenBreakdownDisplay {
