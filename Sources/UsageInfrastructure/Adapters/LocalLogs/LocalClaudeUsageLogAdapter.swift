@@ -1,4 +1,6 @@
 import Foundation
+import UsageApplication
+import UsageDomain
 
 public final class LocalClaudeUsageLogAdapter: ClaudeUsageReading {
     private let fileManager: FileManager

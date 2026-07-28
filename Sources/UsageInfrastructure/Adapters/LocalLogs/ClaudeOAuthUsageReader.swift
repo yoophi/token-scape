@@ -1,4 +1,5 @@
 import Foundation
+import UsageDomain
 
 public typealias ClaudeOAuthHTTPPerform = (URLRequest) -> (data: Data?, response: HTTPURLResponse?, error: Error?)
 

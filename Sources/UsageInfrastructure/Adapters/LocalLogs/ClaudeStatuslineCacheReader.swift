@@ -1,4 +1,5 @@
 import Foundation
+import UsageDomain
 
 public struct ClaudeStatuslineCacheReader {
     private let fileManager: FileManager

@@ -1,4 +1,5 @@
 import Foundation
+import UsageDomain
 
 public protocol CodexUsageReading {
     func latestSnapshot() throws -> UsageSnapshot

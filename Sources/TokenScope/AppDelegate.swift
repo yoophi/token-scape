@@ -1,5 +1,5 @@
 import AppKit
-import TokenScopeCore
+import UsageDomain
 import SwiftUI
 
 @MainActor

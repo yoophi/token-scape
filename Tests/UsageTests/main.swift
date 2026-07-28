@@ -1,4 +1,6 @@
-import TokenScopeCore
+import UsageApplication
+import UsageDomain
+import UsageInfrastructure
 import Foundation
 
 private final class TestRunner {

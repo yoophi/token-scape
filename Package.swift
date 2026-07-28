@@ -9,17 +9,27 @@ let package = Package(
     ],
     products: [
         .executable(name: "TokenScope", targets: ["TokenScope"]),
-        .library(name: "TokenScopeCore", targets: ["TokenScopeCore"])
+        .library(name: "UsageDomain", targets: ["UsageDomain"]),
+        .library(name: "UsageApplication", targets: ["UsageApplication"]),
+        .library(name: "UsageInfrastructure", targets: ["UsageInfrastructure"])
     ],
     targets: [
-        .target(name: "TokenScopeCore"),
+        .target(name: "UsageDomain"),
+        .target(
+            name: "UsageApplication",
+            dependencies: ["UsageDomain"]
+        ),
+        .target(
+            name: "UsageInfrastructure",
+            dependencies: ["UsageApplication", "UsageDomain"]
+        ),
         .executableTarget(
             name: "TokenScope",
-            dependencies: ["TokenScopeCore"]
+            dependencies: ["UsageApplication", "UsageDomain", "UsageInfrastructure"]
         ),
         .executableTarget(
             name: "UsageTests",
-            dependencies: ["TokenScopeCore"],
+            dependencies: ["UsageApplication", "UsageDomain", "UsageInfrastructure"],
             path: "Tests/UsageTests"
         )
     ]

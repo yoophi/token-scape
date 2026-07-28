@@ -1,4 +1,5 @@
-import TokenScopeCore
+import UsageApplication
+import UsageDomain
 
 protocol UsageDashboardLoading: Sendable {
     func load(forceRefresh: Bool) -> UsageDashboardSnapshot

@@ -1,4 +1,4 @@
-import TokenScopeCore
+import UsageDomain
 import Foundation
 
 @MainActor
