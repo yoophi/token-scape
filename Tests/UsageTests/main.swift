@@ -178,6 +178,16 @@ private let oauthAccountJSON = """
   ]
 }
 """
+private let codexJSONL = """
+{"timestamp":"2026-04-19T00:00:00.000Z","payload":{"rate_limits":{"plan_type":"pro","primary":{"used_percent":30,"window_minutes":300,"resets_at":1776503600}},"info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":50,"output_tokens":25,"reasoning_output_tokens":5,"total_tokens":180}}}}
+{"timestamp":"2026-04-19T01:00:00.000Z","payload":{"rate_limits":{"plan_type":"team","primary":{"used_percent":"12.5","window_minutes":"300","resets_at":"1776507200"},"secondary":{"used_percent":60}},"info":{"last_token_usage":{"input_tokens":"10","cached_input_tokens":"2","output_tokens":"3","reasoning_output_tokens":"1","total_tokens":"16"}}}}
+{"timestamp":"2026-04-19T02:00:00.000Z","payload":{"info":{"message":"ignored without limits"}}}
+"""
+private let claudeJSONL = """
+{"type":"user","timestamp":"2026-04-19T00:00:00.000Z","uuid":"ignored","message":{"id":"ignored","model":"claude","usage":{"input_tokens":10}}}
+{"type":"assistant","timestamp":"2026-04-19T00:01:00.000Z","uuid":"zero","message":{"id":"msg-zero","model":"claude","usage":{"input_tokens":0,"output_tokens":0}}}
+{"type":"assistant","timestamp":"2026-04-19T00:02:00.000Z","uuid":"uuid-1","message":{"id":"msg-1","model":"claude-3-5-sonnet","usage":{"input_tokens":"10","output_tokens":5,"cache_creation_input_tokens":2,"cache_read_input_tokens":"3"}}}
+"""
 
 private func temporaryDirectory(_ name: String) throws -> URL {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("tokenscope-tests-\(UUID().uuidString)-\(name)")
@@ -242,6 +252,36 @@ runner.test("LoadUsageDashboardUseCase preserves partial success") {
 
     try runner.expect(result.codex.value == codexSnapshot, "codex should still load when claude fails")
     try runner.expect(result.claude.errorMessage?.contains("/missing") == true, "claude error should be surfaced")
+}
+
+runner.test("CodexJSONLParser parses latest rate-limit event from a string fixture") {
+    let parser = CodexJSONLParser()
+    let snapshot = try runner.expectNotNil(
+        parser.parse(codexJSONL, sourcePath: "/tmp/session.jsonl"),
+        "codex parser should return the latest line with rate limits"
+    )
+
+    try runner.expect(snapshot.planType == "team", "latest rate-limit plan should be used")
+    try runner.expect(snapshot.primary?.usedPercent == 12.5, "string numeric used percent should parse")
+    try runner.expect(snapshot.primary?.windowMinutes == 300, "string window minutes should parse")
+    try runner.expect(snapshot.secondary?.usedPercent == 60, "secondary limit should parse")
+    try runner.expect(snapshot.lastTokenUsage?.totalTokens == 16, "last token usage should parse")
+    try runner.expect(snapshot.totalTokenUsage == nil, "missing latest total token usage should stay nil")
+    try runner.expect(snapshot.sourcePath == "/tmp/session.jsonl", "source path should be attached by parser caller")
+}
+
+runner.test("ClaudeJSONLParser parses assistant usage from a string fixture") {
+    let parser = ClaudeJSONLParser(idProvider: { "generated" })
+    let entries = parser.parse(claudeJSONL)
+
+    try runner.expect(entries.count == 1, "parser should skip user and zero-usage lines")
+    let entry = try runner.expectNotNil(entries.first, "assistant entry should parse")
+    try runner.expect(entry.id == "msg-1:uuid-1", "message and uuid should form the dedupe key")
+    try runner.expect(entry.model == "claude-3-5-sonnet", "model should parse")
+    try runner.expect(entry.inputTokens == 10, "string input tokens should parse")
+    try runner.expect(entry.outputTokens == 5, "output tokens should parse")
+    try runner.expect(entry.cacheCreationTokens == 2, "cache creation tokens should parse")
+    try runner.expect(entry.cacheReadTokens == 3, "string cache read tokens should parse")
 }
 
 runner.test("ClaudeUsageLimitsCacheReader parses ccusage cache") {

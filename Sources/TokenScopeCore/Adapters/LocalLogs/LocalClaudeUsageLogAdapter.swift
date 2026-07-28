@@ -6,16 +6,19 @@ public final class LocalClaudeUsageLogAdapter: ClaudeUsageReading {
     private let oauthReader: ClaudeOAuthUsageReader
     private let usageLimitsReader: ClaudeUsageLimitsCacheReader
     private let statuslineReader: ClaudeStatuslineCacheReader
+    private let parser: ClaudeJSONLParser
 
     public init(
         claudeHome: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude"),
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
+        parser: ClaudeJSONLParser = ClaudeJSONLParser()
     ) {
         self.fileManager = fileManager
         self.projectsDirectory = claudeHome.appendingPathComponent("projects")
         self.oauthReader = ClaudeOAuthUsageReader(claudeHome: claudeHome, fileManager: fileManager)
         self.usageLimitsReader = ClaudeUsageLimitsCacheReader(claudeHome: claudeHome, fileManager: fileManager)
         self.statuslineReader = ClaudeStatuslineCacheReader(claudeHome: claudeHome, fileManager: fileManager)
+        self.parser = parser
     }
 
     public func snapshot(now: Date = Date(), forceRefresh: Bool = false) throws -> ClaudeUsageSnapshot {
@@ -76,70 +79,6 @@ public final class LocalClaudeUsageLogAdapter: ClaudeUsageReading {
             return []
         }
 
-        var entries: [ClaudeUsageEntry] = []
-        for rawLine in content.split(whereSeparator: \.isNewline) {
-            guard let lineData = String(rawLine).data(using: .utf8),
-                  let json = try? JSONSerialization.jsonObject(with: lineData) as? [String: Any],
-                  (json["type"] as? String) == "assistant",
-                  let message = json["message"] as? [String: Any],
-                  let usage = message["usage"] as? [String: Any],
-                  let timestampString = json["timestamp"] as? String,
-                  let timestamp = parseDate(timestampString)
-            else {
-                continue
-            }
-
-            let input = int(usage["input_tokens"])
-            let output = int(usage["output_tokens"])
-            let cacheCreate = int(usage["cache_creation_input_tokens"])
-            let cacheRead = int(usage["cache_read_input_tokens"])
-
-            guard input + output + cacheCreate + cacheRead > 0 else {
-                continue
-            }
-
-            let uuid = (json["uuid"] as? String) ?? UUID().uuidString
-            let messageId = (message["id"] as? String) ?? ""
-            let dedupeKey = messageId.isEmpty ? uuid : "\(messageId):\(uuid)"
-
-            entries.append(ClaudeUsageEntry(
-                id: dedupeKey,
-                timestamp: timestamp,
-                model: (message["model"] as? String) ?? "unknown",
-                inputTokens: input,
-                outputTokens: output,
-                cacheCreationTokens: cacheCreate,
-                cacheReadTokens: cacheRead
-            ))
-        }
-
-        return entries
-    }
-
-    private func int(_ value: Any?) -> Int {
-        switch value {
-        case let value as Int:
-            return value
-        case let value as Double:
-            return Int(value)
-        case let value as NSNumber:
-            return value.intValue
-        case let value as String:
-            return Int(value) ?? 0
-        default:
-            return 0
-        }
-    }
-
-    private func parseDate(_ value: String) -> Date? {
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = fractional.date(from: value) {
-            return date
-        }
-
-        let basic = ISO8601DateFormatter()
-        basic.formatOptions = [.withInternetDateTime]
-        return basic.date(from: value)
+        return parser.parse(content)
     }
 }
