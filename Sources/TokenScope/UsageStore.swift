@@ -36,6 +36,12 @@ final class UsageStore: ObservableObject {
             onAlwaysOnTopChange?(isAlwaysOnTop)
         }
     }
+    @Published var isOAuthUsageEnabled = false {
+        didSet {
+            preferencesStore.saveOAuthUsageEnabled(isOAuthUsageEnabled)
+            refresh(forceRefresh: true)
+        }
+    }
 
     private let loader: any UsageDashboardLoading
     private let scheduler: any RefreshScheduling
@@ -76,6 +82,7 @@ final class UsageStore: ObservableObject {
         isAutoRefreshEnabled = preferences.isAutoRefreshEnabled
         autoRefreshInterval = preferences.autoRefreshInterval
         isAlwaysOnTop = preferences.isAlwaysOnTop
+        isOAuthUsageEnabled = preferences.isOAuthUsageEnabled
 
         refresh()
         scheduler.startTick { [weak self] in

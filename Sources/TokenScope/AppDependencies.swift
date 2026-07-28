@@ -11,7 +11,11 @@ struct AppDependencies {
         let loader = LiveUsageLoader(
             useCase: LoadUsageDashboardUseCase(
                 codexReader: LocalCodexUsageLogAdapter(),
-                claudeReader: LocalClaudeUsageLogAdapter(),
+                claudeReader: LocalClaudeUsageLogAdapter(
+                    isOAuthUsageEnabled: {
+                        preferencesStore.load().isOAuthUsageEnabled
+                    }
+                ),
                 clock: SystemClock()
             )
         )

@@ -6,20 +6,25 @@ public final class LocalClaudeUsageLogAdapter: ClaudeUsageReading {
     private let oauthReader: ClaudeOAuthUsageReader
     private let usageLimitsReader: ClaudeUsageLimitsCacheReader
     private let statuslineReader: ClaudeStatuslineCacheReader
+    private let isOAuthUsageEnabled: () -> Bool
 
     public init(
         claudeHome: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude"),
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
+        isOAuthUsageEnabled: @escaping () -> Bool = { false }
     ) {
         self.fileManager = fileManager
         self.projectsDirectory = claudeHome.appendingPathComponent("projects")
         self.oauthReader = ClaudeOAuthUsageReader(claudeHome: claudeHome, fileManager: fileManager)
         self.usageLimitsReader = ClaudeUsageLimitsCacheReader(claudeHome: claudeHome, fileManager: fileManager)
         self.statuslineReader = ClaudeStatuslineCacheReader(claudeHome: claudeHome, fileManager: fileManager)
+        self.isOAuthUsageEnabled = isOAuthUsageEnabled
     }
 
     public func snapshot(now: Date = Date(), forceRefresh: Bool = false) throws -> ClaudeUsageSnapshot {
-        let oauthResult = oauthReader.loadWithStatus(now: now, forceRefresh: forceRefresh)
+        let oauthResult = isOAuthUsageEnabled()
+            ? oauthReader.loadWithStatus(now: now, forceRefresh: forceRefresh)
+            : ClaudeOAuthUsageLoadResult(limits: nil, statusMessage: nil)
         let usageLimits = oauthResult.limits ?? statuslineReader.load(now: now) ?? usageLimitsReader.load()
         let entries: [ClaudeUsageEntry]
         do {
