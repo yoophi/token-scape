@@ -18,8 +18,8 @@ public final class LocalClaudeUsageLogAdapter: ClaudeUsageReading {
         self.statuslineReader = ClaudeStatuslineCacheReader(claudeHome: claudeHome, fileManager: fileManager)
     }
 
-    public func snapshot(now: Date = Date(), forceRefresh: Bool = false) throws -> ClaudeUsageSnapshot {
-        let oauthResult = oauthReader.loadWithStatus(now: now, forceRefresh: forceRefresh)
+    public func snapshot(now: Date = Date(), forceRefresh: Bool = false) async throws -> ClaudeUsageSnapshot {
+        let oauthResult = await oauthReader.loadWithStatus(now: now, forceRefresh: forceRefresh)
         let usageLimits = oauthResult.limits ?? statuslineReader.load(now: now) ?? usageLimitsReader.load()
         let entries: [ClaudeUsageEntry]
         do {

@@ -92,7 +92,7 @@ final class UsageStore: ObservableObject {
         isLoading = true
         let loader = self.loader
         Task.detached(priority: .userInitiated) {
-            let combined = loader.load(forceRefresh: forceRefresh)
+            let combined = await loader.load(forceRefresh: forceRefresh)
             await MainActor.run {
                 self.apply(combined)
             }

@@ -1,11 +1,11 @@
 import Foundation
 
 public protocol CodexUsageReading {
-    func latestSnapshot() throws -> UsageSnapshot
+    func latestSnapshot() async throws -> UsageSnapshot
 }
 
 public protocol ClaudeUsageReading {
-    func snapshot(now: Date, forceRefresh: Bool) throws -> ClaudeUsageSnapshot
+    func snapshot(now: Date, forceRefresh: Bool) async throws -> ClaudeUsageSnapshot
 }
 
 public protocol DateProviding {
