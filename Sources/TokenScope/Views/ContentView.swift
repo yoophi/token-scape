@@ -191,6 +191,12 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: store.viewMode == .simple ? 10 : 14) {
             if let display {
                 UsageSummaryCard(display: display, mode: store.viewMode)
+                if let errorMessage {
+                    ErrorCard(
+                        title: "마지막 성공 스냅샷 표시 중",
+                        message: errorMessage
+                    )
+                }
             } else {
                 Text(title)
                     .font(.title3.bold())

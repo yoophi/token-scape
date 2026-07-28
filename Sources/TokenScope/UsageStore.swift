@@ -3,10 +3,8 @@ import Foundation
 
 @MainActor
 final class UsageStore: ObservableObject {
-    @Published private(set) var codexSnapshot: UsageSnapshot?
-    @Published private(set) var codexError: String?
-    @Published private(set) var claudeSnapshot: ClaudeUsageSnapshot?
-    @Published private(set) var claudeError: String?
+    @Published private(set) var codexState: LoadableState<UsageSnapshot> = .idle
+    @Published private(set) var claudeState: LoadableState<ClaudeUsageSnapshot> = .idle
     @Published private(set) var claudeStatusMessage: String?
     @Published private(set) var lastRefresh: Date = .distantPast
     @Published private(set) var isLoading = false
@@ -44,6 +42,22 @@ final class UsageStore: ObservableObject {
     var onClaudeChange: ((ClaudeUsageSnapshot?) -> Void)?
     var onAlwaysOnTopChange: ((Bool) -> Void)?
     var onViewModeChange: ((UsageViewMode) -> Void)?
+
+    var codexSnapshot: UsageSnapshot? {
+        codexState.value
+    }
+
+    var codexError: String? {
+        codexState.errorMessage
+    }
+
+    var claudeSnapshot: ClaudeUsageSnapshot? {
+        claudeState.value
+    }
+
+    var claudeError: String? {
+        claudeState.errorMessage
+    }
 
     var autoRefreshOption: AutoRefreshOption {
         get {
@@ -100,16 +114,9 @@ final class UsageStore: ObservableObject {
     }
 
     private func apply(_ combined: UsageDashboardSnapshot) {
-        if let codexValue = combined.codex.value {
-            codexSnapshot = codexValue
-        }
-        codexError = combined.codex.errorMessage
-
-        if let claudeValue = combined.claude.value {
-            claudeSnapshot = claudeValue
-            claudeStatusMessage = claudeValue.statusMessage
-        }
-        claudeError = combined.claude.errorMessage
+        codexState = codexState.applying(combined.codex, at: combined.loadedAt)
+        claudeState = claudeState.applying(combined.claude, at: combined.loadedAt)
+        claudeStatusMessage = claudeSnapshot?.statusMessage ?? claudeError
         lastRefresh = combined.loadedAt
         isLoading = false
         scheduleNextAutoRefresh()
