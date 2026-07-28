@@ -1,4 +1,5 @@
 import TokenScopeCore
+import Combine
 import Foundation
 
 @MainActor
@@ -12,38 +13,15 @@ final class UsageStore: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var nextAutoRefreshAt: Date?
     @Published var now = Date()
-    @Published var viewMode: UsageViewMode = .simple {
-        didSet {
-            preferencesStore.saveViewMode(viewMode)
-            onViewModeChange?(viewMode)
-        }
-    }
-    @Published var isAutoRefreshEnabled = true {
-        didSet {
-            preferencesStore.saveAutoRefreshEnabled(isAutoRefreshEnabled)
-            configureRefreshTimer()
-        }
-    }
-    @Published var autoRefreshInterval: AutoRefreshInterval = .oneMinute {
-        didSet {
-            preferencesStore.saveAutoRefreshInterval(autoRefreshInterval)
-            configureRefreshTimer()
-        }
-    }
-    @Published var isAlwaysOnTop = false {
-        didSet {
-            preferencesStore.saveAlwaysOnTop(isAlwaysOnTop)
-            onAlwaysOnTopChange?(isAlwaysOnTop)
-        }
-    }
+    @Published var viewMode: UsageViewMode = .simple
+    @Published var isAutoRefreshEnabled = true
+    @Published var autoRefreshInterval: AutoRefreshInterval = .oneMinute
+    @Published var isAlwaysOnTop = false
 
     private let loader: any UsageDashboardLoading
     private let scheduler: any RefreshScheduling
     private let preferencesStore: UserPreferencesStore
-    var onCodexChange: ((UsageSnapshot?) -> Void)?
-    var onClaudeChange: ((ClaudeUsageSnapshot?) -> Void)?
-    var onAlwaysOnTopChange: ((Bool) -> Void)?
-    var onViewModeChange: ((UsageViewMode) -> Void)?
+    private var cancellables: Set<AnyCancellable> = []
 
     var autoRefreshOption: AutoRefreshOption {
         get {
@@ -76,6 +54,9 @@ final class UsageStore: ObservableObject {
         isAutoRefreshEnabled = preferences.isAutoRefreshEnabled
         autoRefreshInterval = preferences.autoRefreshInterval
         isAlwaysOnTop = preferences.isAlwaysOnTop
+
+        bindPreferences()
+        bindRefreshSettings()
 
         refresh()
         scheduler.startTick { [weak self] in
@@ -113,8 +94,6 @@ final class UsageStore: ObservableObject {
         lastRefresh = combined.loadedAt
         isLoading = false
         scheduleNextAutoRefresh()
-        onCodexChange?(codexSnapshot)
-        onClaudeChange?(claudeSnapshot)
     }
 
     private func configureRefreshTimer() {
@@ -141,5 +120,36 @@ final class UsageStore: ObservableObject {
         scheduler.scheduleRefresh(after: interval) { [weak self] in
             self?.refresh()
         }
+    }
+
+    private func bindPreferences() {
+        $viewMode
+            .dropFirst()
+            .sink { [preferencesStore] in preferencesStore.saveViewMode($0) }
+            .store(in: &cancellables)
+
+        $isAutoRefreshEnabled
+            .dropFirst()
+            .sink { [preferencesStore] in preferencesStore.saveAutoRefreshEnabled($0) }
+            .store(in: &cancellables)
+
+        $autoRefreshInterval
+            .dropFirst()
+            .sink { [preferencesStore] in preferencesStore.saveAutoRefreshInterval($0) }
+            .store(in: &cancellables)
+
+        $isAlwaysOnTop
+            .dropFirst()
+            .sink { [preferencesStore] in preferencesStore.saveAlwaysOnTop($0) }
+            .store(in: &cancellables)
+    }
+
+    private func bindRefreshSettings() {
+        Publishers.CombineLatest($isAutoRefreshEnabled, $autoRefreshInterval)
+            .dropFirst()
+            .sink { [weak self] _, _ in
+                self?.configureRefreshTimer()
+            }
+            .store(in: &cancellables)
     }
 }

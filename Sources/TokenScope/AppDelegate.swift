@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import TokenScopeCore
 import SwiftUI
 
@@ -8,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var window: NSWindow?
     private var statusItem: NSStatusItem?
     private var statusMenu: NSMenu?
+    private var cancellables: Set<AnyCancellable> = []
 
     private var store: UsageStore {
         dependencies.store
@@ -62,18 +64,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(NSMenuItem(title: "종료", action: #selector(quit), keyEquivalent: "q"))
         statusMenu = menu
 
-        store.onCodexChange = { [weak self] snapshot in
-            self?.updateStatusTitle(codex: snapshot, claude: self?.store.claudeSnapshot)
-        }
-        store.onClaudeChange = { [weak self] snapshot in
-            self?.updateStatusTitle(codex: self?.store.codexSnapshot, claude: snapshot)
-        }
-        store.onAlwaysOnTopChange = { [weak self] isAlwaysOnTop in
-            self?.setAlwaysOnTop(isAlwaysOnTop)
-        }
-        store.onViewModeChange = { [weak self] viewMode in
-            self?.resizeWindow(for: viewMode)
-        }
+        store.$codexSnapshot
+            .combineLatest(store.$claudeSnapshot)
+            .sink { [weak self] codex, claude in
+                self?.updateStatusTitle(codex: codex, claude: claude)
+            }
+            .store(in: &cancellables)
+
+        store.$isAlwaysOnTop
+            .sink { [weak self] in self?.setAlwaysOnTop($0) }
+            .store(in: &cancellables)
+
+        store.$viewMode
+            .dropFirst()
+            .sink { [weak self] in self?.resizeWindow(for: $0) }
+            .store(in: &cancellables)
+
         setAlwaysOnTop(store.isAlwaysOnTop)
         updateStatusTitle(codex: store.codexSnapshot, claude: store.claudeSnapshot)
     }
