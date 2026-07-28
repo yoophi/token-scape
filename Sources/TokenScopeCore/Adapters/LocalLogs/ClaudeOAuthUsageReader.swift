@@ -2,8 +2,8 @@ import Foundation
 
 public typealias ClaudeOAuthHTTPPerform = @Sendable (URLRequest) async -> (data: Data?, response: HTTPURLResponse?, error: Error?)
 
-public struct ClaudeOAuthUsageReader {
-    private let tokenProvider: () throws -> String
+public struct ClaudeOAuthUsageReader: @unchecked Sendable {
+    private let tokenProvider: @Sendable () throws -> String
     private let httpPerform: ClaudeOAuthHTTPPerform
     private let fileManager: FileManager
     private let cacheURL: URL
@@ -14,7 +14,7 @@ public struct ClaudeOAuthUsageReader {
     private let planCacheAge: TimeInterval
 
     public init(
-        tokenProvider: @escaping () throws -> String = ClaudeOAuthUsageReader.loadClaudeCodeOAuthToken,
+        tokenProvider: @escaping @Sendable () throws -> String = ClaudeOAuthUsageReader.loadClaudeCodeOAuthToken,
         session: URLSession = .shared,
         timeout: TimeInterval = 8,
         claudeHome: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude"),
@@ -37,7 +37,7 @@ public struct ClaudeOAuthUsageReader {
 
     public init(
         cacheURL: URL,
-        tokenProvider: @escaping () throws -> String = ClaudeOAuthUsageReader.loadClaudeCodeOAuthToken,
+        tokenProvider: @escaping @Sendable () throws -> String = ClaudeOAuthUsageReader.loadClaudeCodeOAuthToken,
         session: URLSession = .shared,
         timeout: TimeInterval = 8,
         fileManager: FileManager = .default,
@@ -58,11 +58,11 @@ public struct ClaudeOAuthUsageReader {
         self.planCacheAge = planCacheAge
     }
 
-    public func load(now: Date = Date()) -> ClaudeUsageLimits? {
-        loadWithStatus(now: now).limits
+    public func load(now: Date = Date()) async -> ClaudeUsageLimits? {
+        await loadWithStatus(now: now).limits
     }
 
-    public func loadWithStatus(now: Date = Date(), forceRefresh: Bool = false) -> ClaudeOAuthUsageLoadResult {
+    public func loadWithStatus(now: Date = Date(), forceRefresh: Bool = false) async -> ClaudeOAuthUsageLoadResult {
         if !forceRefresh, let cached = loadCached(now: now, maximumAge: freshCacheAge) {
             return ClaudeOAuthUsageLoadResult(limits: cached, statusMessage: nil)
         }
@@ -91,7 +91,11 @@ public struct ClaudeOAuthUsageReader {
             )
         }
 
-        let usageResponse = requestJSONSync(url: "https://api.anthropic.com/api/oauth/usage", token: token)
+        let usageResponse = await Self.requestJSON(
+            url: "https://api.anthropic.com/api/oauth/usage",
+            token: token,
+            httpPerform: httpPerform
+        )
         guard let usageJSON = usageResponse.json else {
             let statusMessage = failureStatusMessage(for: usageResponse, forceRefresh: forceRefresh)
             saveFailure(message: statusMessage, now: now, retryAfter: retryDelay(for: usageResponse))
@@ -101,7 +105,12 @@ public struct ClaudeOAuthUsageReader {
             )
         }
 
-        let planName = loadPlanCached(now: now) ?? fetchPlanName(token: token, now: now)
+        let planName: String?
+        if let cachedPlanName = loadPlanCached(now: now) {
+            planName = cachedPlanName
+        } else {
+            planName = await fetchPlanName(token: token, now: now)
+        }
         saveCache(usageJSON: usageJSON, planName: planName, capturedAt: now)
         clearFailure()
         return ClaudeOAuthUsageLoadResult(limits: parseUsage(usageJSON, planName: planName), statusMessage: nil)
@@ -219,8 +228,12 @@ public struct ClaudeOAuthUsageReader {
         return json["plan_name"] as? String
     }
 
-    private func fetchPlanName(token: String, now: Date) -> String? {
-        let accountResponse = requestJSONSync(url: "https://api.anthropic.com/api/oauth/account", token: token)
+    private func fetchPlanName(token: String, now: Date) async -> String? {
+        let accountResponse = await Self.requestJSON(
+            url: "https://api.anthropic.com/api/oauth/account",
+            token: token,
+            httpPerform: httpPerform
+        )
         guard let accountJSON = accountResponse.json,
               let planName = parsePlanName(accountJSON)
         else {
@@ -337,21 +350,6 @@ public struct ClaudeOAuthUsageReader {
         }
     }
 
-    private func requestJSONSync(url: String, token: String) -> OAuthHTTPResult {
-        let semaphore = DispatchSemaphore(value: 0)
-        let state = OAuthHTTPResultState()
-        let httpPerform = self.httpPerform
-
-        Task {
-            let result = await Self.requestJSON(url: url, token: token, httpPerform: httpPerform)
-            state.value = result
-            semaphore.signal()
-        }
-
-        _ = semaphore.wait(timeout: .now() + 10)
-        return state.value
-    }
-
     private static func requestJSON(url: String, token: String, httpPerform: ClaudeOAuthHTTPPerform) async -> OAuthHTTPResult {
         guard let url = URL(string: url) else {
             return OAuthHTTPResult(json: nil, kind: .invalidResponse, message: "URL 오류")
@@ -465,8 +463,8 @@ public struct ClaudeOAuthUsageLoadResult: Sendable {
     }
 }
 
-private struct OAuthHTTPResult {
-    enum Kind {
+private struct OAuthHTTPResult: @unchecked Sendable {
+    enum Kind: Sendable {
         case success
         case unauthorized
         case forbidden
@@ -506,28 +504,6 @@ private struct OAuthHTTPResult {
         self.kind = kind
         self.message = message
         self.retryAfter = retryAfter
-    }
-}
-
-private final class OAuthHTTPResultState: @unchecked Sendable {
-    private let lock = NSLock()
-    private var storedValue: OAuthHTTPResult
-
-    init() {
-        storedValue = OAuthHTTPResult(json: nil, kind: .timeout, message: "타임아웃")
-    }
-
-    var value: OAuthHTTPResult {
-        get {
-            lock.lock()
-            defer { lock.unlock() }
-            return storedValue
-        }
-        set {
-            lock.lock()
-            storedValue = newValue
-            lock.unlock()
-        }
     }
 }
 

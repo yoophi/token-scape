@@ -15,26 +15,26 @@ public final class LoadUsageDashboardUseCase {
         self.clock = clock
     }
 
-    public func execute(forceRefresh: Bool = false) -> UsageDashboardSnapshot {
+    public func execute(forceRefresh: Bool = false) async -> UsageDashboardSnapshot {
         let now = clock.now
         return UsageDashboardSnapshot(
-            codex: loadCodex(),
-            claude: loadClaude(now: now, forceRefresh: forceRefresh),
+            codex: await loadCodex(),
+            claude: await loadClaude(now: now, forceRefresh: forceRefresh),
             loadedAt: now
         )
     }
 
-    private func loadCodex() -> UsageSource<UsageSnapshot> {
+    private func loadCodex() async -> UsageSource<UsageSnapshot> {
         do {
-            return .loaded(try codexReader.latestSnapshot())
+            return .loaded(try await codexReader.latestSnapshot())
         } catch {
             return .failed(error.localizedDescription)
         }
     }
 
-    private func loadClaude(now: Date, forceRefresh: Bool) -> UsageSource<ClaudeUsageSnapshot> {
+    private func loadClaude(now: Date, forceRefresh: Bool) async -> UsageSource<ClaudeUsageSnapshot> {
         do {
-            return .loaded(try claudeReader.snapshot(now: now, forceRefresh: forceRefresh))
+            return .loaded(try await claudeReader.snapshot(now: now, forceRefresh: forceRefresh))
         } catch {
             return .failed(error.localizedDescription)
         }

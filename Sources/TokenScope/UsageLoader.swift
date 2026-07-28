@@ -1,7 +1,7 @@
 import TokenScopeCore
 
 protocol UsageDashboardLoading: Sendable {
-    func load(forceRefresh: Bool) -> UsageDashboardSnapshot
+    func load(forceRefresh: Bool) async -> UsageDashboardSnapshot
 }
 
 struct LiveUsageLoader: UsageDashboardLoading, @unchecked Sendable {
@@ -11,7 +11,7 @@ struct LiveUsageLoader: UsageDashboardLoading, @unchecked Sendable {
         self.useCase = useCase
     }
 
-    func load(forceRefresh: Bool) -> UsageDashboardSnapshot {
-        useCase.execute(forceRefresh: forceRefresh)
+    func load(forceRefresh: Bool) async -> UsageDashboardSnapshot {
+        await useCase.execute(forceRefresh: forceRefresh)
     }
 }

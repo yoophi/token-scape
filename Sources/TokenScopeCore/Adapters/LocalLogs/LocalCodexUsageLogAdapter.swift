@@ -15,7 +15,7 @@ public final class LocalCodexUsageLogAdapter: CodexUsageReading {
         self.maxFilesToScan = maxFilesToScan
     }
 
-    public func latestSnapshot() throws -> UsageSnapshot {
+    public func latestSnapshot() async throws -> UsageSnapshot {
         var isDirectory: ObjCBool = false
         guard fileManager.fileExists(atPath: sessionsDirectory.path, isDirectory: &isDirectory),
               isDirectory.boolValue
