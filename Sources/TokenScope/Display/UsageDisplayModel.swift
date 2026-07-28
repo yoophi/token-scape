@@ -107,16 +107,38 @@ struct UsageDetailRow: Identifiable {
     let value: String
 }
 
-struct TokenBreakdownDisplay {
+enum TokenBreakdownDisplay {
+    case codex(CodexTokenBreakdownDisplay)
+    case claude(ClaudeTokenBreakdownDisplay)
+
+    var total: Int {
+        switch self {
+        case .codex(let display):
+            return display.total
+        case .claude(let display):
+            return display.total
+        }
+    }
+}
+
+struct CodexTokenBreakdownDisplay {
+    let title: String
+    let total: Int
+    let input: Int
+    let output: Int
+    let cachedInput: Int
+    let reasoning: Int
+    let recentTotal: Int?
+}
+
+struct ClaudeTokenBreakdownDisplay {
     let title: String
     let total: Int
     let input: Int
     let output: Int
     let cacheWrite: Int
     let cacheRead: Int
-    let cachedInput: Int
-    let reasoning: Int
-    let recentTotal: Int?
+    let windowLabel: String
 }
 
 enum UsageDisplayMapper {
@@ -128,16 +150,16 @@ enum UsageDisplayMapper {
             shortWindow: codexWindow("5시간 창", "짧은 기간 사용량", limit: snapshot.primary, now: now, usesClockDuration: true),
             weeklyWindow: codexWindow("주간 창", "긴 기간 사용량", limit: snapshot.secondary, now: now, usesClockDuration: false),
             tokens: snapshot.totalTokenUsage.map { usage in
-                TokenBreakdownDisplay(
-                    title: "토큰",
-                    total: usage.totalTokens,
-                    input: usage.inputTokens,
-                    output: usage.outputTokens,
-                    cacheWrite: 0,
-                    cacheRead: 0,
-                    cachedInput: usage.cachedInputTokens,
-                    reasoning: usage.reasoningOutputTokens,
-                    recentTotal: snapshot.lastTokenUsage?.totalTokens
+                .codex(
+                    CodexTokenBreakdownDisplay(
+                        title: "토큰",
+                        total: usage.totalTokens,
+                        input: usage.inputTokens,
+                        output: usage.outputTokens,
+                        cachedInput: usage.cachedInputTokens,
+                        reasoning: usage.reasoningOutputTokens,
+                        recentTotal: snapshot.lastTokenUsage?.totalTokens
+                    )
                 )
             },
             activityLabel: snapshot.lastTokenUsage.map { "최근 응답 \(UsageFormatters.tokens($0.totalTokens)) tokens" },
@@ -333,7 +355,7 @@ enum UsageDisplayMapper {
             resetLabel: resetLabel,
             timeRemainingPercent: timeRemainingPercent,
             usageRemainingLabel: "남은 사용량",
-            usageRemainingPercent: limit.remainingPercent,
+            usageRemainingPercent: source == .oauthAPI ? limit.remainingPercent : nil,
             detailRows: [
                 UsageDetailRow(label: "출처", value: sourceText),
                 UsageDetailRow(label: "사용률", value: "\(UsageFormatters.percent(limit.usedPercent))%"),
@@ -368,28 +390,35 @@ enum UsageDisplayMapper {
     }
 
     private static func claudeTokens(_ snapshot: ClaudeUsageSnapshot) -> TokenBreakdownDisplay? {
-        let candidates = [
-            (label: "5시간 블록 토큰", block: snapshot.fiveHourBlock),
-            (label: "7일 블록 토큰", block: snapshot.weeklyBlock)
-        ].compactMap { item in
-            item.block.map { (label: item.label, block: $0) }
+        if let block = snapshot.fiveHourBlock {
+            return .claude(
+                ClaudeTokenBreakdownDisplay(
+                    title: "토큰",
+                    total: block.totalTokens,
+                    input: block.inputTokens,
+                    output: block.outputTokens,
+                    cacheWrite: block.cacheCreationTokens,
+                    cacheRead: block.cacheReadTokens,
+                    windowLabel: "5시간 블록"
+                )
+            )
         }
-        guard let selected = candidates.max(by: { $0.block.totalTokens < $1.block.totalTokens }) else {
-            return nil
-        }
-        let block = selected.block
 
-        return TokenBreakdownDisplay(
-            title: selected.label,
-            total: block.totalTokens,
-            input: block.inputTokens,
-            output: block.outputTokens,
-            cacheWrite: block.cacheCreationTokens,
-            cacheRead: block.cacheReadTokens,
-            cachedInput: 0,
-            reasoning: 0,
-            recentTotal: nil
-        )
+        if let block = snapshot.weeklyBlock {
+            return .claude(
+                ClaudeTokenBreakdownDisplay(
+                    title: "토큰",
+                    total: block.totalTokens,
+                    input: block.inputTokens,
+                    output: block.outputTokens,
+                    cacheWrite: block.cacheCreationTokens,
+                    cacheRead: block.cacheReadTokens,
+                    windowLabel: "7일 블록"
+                )
+            )
+        }
+
+        return nil
     }
 
     private static func sourceLabel(_ source: ClaudeUsageLimits.Source) -> String {

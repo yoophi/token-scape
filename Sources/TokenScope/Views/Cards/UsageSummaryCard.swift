@@ -287,10 +287,60 @@ struct UnifiedTokenBreakdownCard: View {
     let tokens: TokenBreakdownDisplay
 
     var body: some View {
+        switch tokens {
+        case .codex(let codex):
+            codexCard(codex)
+        case .claude(let claude):
+            claudeCard(claude)
+        }
+    }
+
+    @ViewBuilder
+    private func codexCard(_ tokens: CodexTokenBreakdownDisplay) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(tokens.title)
                     .font(.headline)
+                Spacer()
+                Text(UsageFormatters.tokens(tokens.total))
+                    .font(.system(.title3, design: .rounded).weight(.bold))
+                    .monospacedDigit()
+            }
+
+            HStack(spacing: 10) {
+                TokenChip(label: "Input", value: tokens.input, color: .blue)
+                TokenChip(label: "Output", value: tokens.output, color: .orange)
+            }
+
+            HStack(spacing: 10) {
+                if tokens.cachedInput > 0 {
+                    TokenChip(label: "Cached In", value: tokens.cachedInput, color: .teal)
+                }
+                if tokens.reasoning > 0 {
+                    TokenChip(label: "Reasoning", value: tokens.reasoning, color: .purple)
+                }
+            }
+
+            if let recentTotal = tokens.recentTotal {
+                Text("최근 응답 \(UsageFormatters.tokens(recentTotal)) tokens")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .cardStyle()
+    }
+
+    @ViewBuilder
+    private func claudeCard(_ tokens: ClaudeTokenBreakdownDisplay) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tokens.title)
+                        .font(.headline)
+                    Text(tokens.windowLabel)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 Text(UsageFormatters.tokens(tokens.total))
                     .font(.system(.title3, design: .rounded).weight(.bold))
@@ -309,18 +359,6 @@ struct UnifiedTokenBreakdownCard: View {
                 if tokens.cacheRead > 0 {
                     TokenChip(label: "Cache R", value: tokens.cacheRead, color: .teal)
                 }
-                if tokens.cachedInput > 0 {
-                    TokenChip(label: "Cached In", value: tokens.cachedInput, color: .teal)
-                }
-                if tokens.reasoning > 0 {
-                    TokenChip(label: "Reasoning", value: tokens.reasoning, color: .purple)
-                }
-            }
-
-            if let recentTotal = tokens.recentTotal {
-                Text("최근 응답 \(UsageFormatters.tokens(recentTotal)) tokens")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
         }
         .cardStyle()
