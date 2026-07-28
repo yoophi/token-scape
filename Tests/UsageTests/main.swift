@@ -219,6 +219,23 @@ private func cacheDateString(_ date: Date) -> String {
     return formatter.string(from: date)
 }
 
+runner.test("LoadableState preserves last value after a transient failure") {
+    let loaded = LoadableState.loaded(codexSnapshot, at: now)
+    let stale = loaded.applying(.failed("temporary error"), at: now.addingTimeInterval(60))
+
+    try runner.expect(stale.value == codexSnapshot, "stale state should keep last successful value")
+    try runner.expect(stale.errorMessage == "temporary error", "stale state should expose the new error")
+    try runner.expect(stale.loadedAt == now.addingTimeInterval(60), "stale state should record failure time")
+}
+
+runner.test("LoadableState fails without a previous value") {
+    let failed = LoadableState<UsageSnapshot>.idle.applying(.failed("missing session"), at: now)
+
+    try runner.expect(failed.value == nil, "initial failure should not invent a value")
+    try runner.expect(failed.errorMessage == "missing session", "initial failure should expose the error")
+    try runner.expect(failed.loadedAt == now, "initial failure should record failure time")
+}
+
 runner.test("LoadUsageDashboardUseCase loads both sources independently") {
     let useCase = LoadUsageDashboardUseCase(
         codexReader: StubCodexReader(snapshot: codexSnapshot, error: nil),
